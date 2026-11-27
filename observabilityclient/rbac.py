@@ -17,6 +17,10 @@ import re
 from observabilityclient.utils.metric_utils import format_labels
 
 
+def _blank(match):
+    return " " * len(match.group(0))
+
+
 class PromQLRbac:
     def __init__(self, prom_api_client, project_id, project_label='project'):
         self.client = prom_api_client
@@ -121,16 +125,35 @@ class PromQLRbac:
         # We need to detect the locations of metric names
         # inside the query
         # NOTE the locations are the locations within the original query
-        name_end_locations = []
+        # NOTE(dpawlik): Metric names and braces inside quoted label
+        # values or # comments aren't selectors. An unclosed value runs
+        # to the end of the query.
+        # Replace every # comment and every quoted string, including one
+        # that is never closed, with spaces of the same length, so the
+        # positions found in "masked" are valid in "query" too. A quote
+        # inside a comment, or a # inside a string, is part of the token
+        # matched first, e.g. bar # it's\nfoo keeps foo visible.
+        #   #[^\n]*                  # comment up to the end of the line
+        #   `[^`]*(?:`|$)            raw string, no escapes in PromQL
+        #   '(?:\\.|[^'\\])*(?:'|$)  ' then any escaped char or char that
+        #                            isn't ' or \, up to ' or end of query
+        #   "(?:\\.|[^"\\])*(?:"|$)  the same for "
+        # e.g. foo{a="x{y", b='it\'s'} -> foo{a=     , b=       }
+        masked = re.sub(r"""#[^\n]*|`[^`]*(?:`|$)|"""
+                        r"""'(?:\\.|[^'\\])*(?:'|$)|"(?:\\.|[^"\\])*(?:"|$)""",
+                        _blank, query)
+        # NOTE(dpawlik): Every label section is a selector, with or
+        # without a metric name in front of it, e.g. {__name__=~"..."}.
+        name_end_locations = {m.start() for m in re.finditer("{", masked)}
         for name in metric_names:
             # Regex for a metric name is: [a-zA-Z_:][a-zA-Z0-9_:]*
             # We need to make sure, that "name" isn't just a part
             # of a longer word, so we try to expand it by "name_regex"
             name_regex = "[a-zA-Z_:]?[a-zA-Z0-9_:]*" + name + "[a-zA-Z0-9_:]*"
-            potential_names = re.finditer(name_regex, query)
+            potential_names = re.finditer(name_regex, masked)
             for potential_name in potential_names:
                 if potential_name.group(0) == name:
-                    name_end_locations.append(potential_name.end())
+                    name_end_locations.add(potential_name.end())
 
         name_end_locations = sorted(name_end_locations, reverse=True)
         if len(name_end_locations) == 0:

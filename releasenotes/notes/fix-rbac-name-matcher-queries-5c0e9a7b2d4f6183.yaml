@@ -1,0 +1,10 @@
+---
+fixes:
+  - |
+    Fixed ``PromQLRbac.modify_query`` for queries selecting metrics with
+    a ``__name__`` matcher, e.g.
+    ``count by (__name__)({__name__=~"ceilometer_(vcpus|cpu)"})``. The
+    project matcher was prepended to the whole query or injected into
+    the quoted ``__name__`` value, which caused a parse error or an
+    empty result. See `bug 2175029
+    <https://bugs.launchpad.net/aetos/+bug/2175029>`_.

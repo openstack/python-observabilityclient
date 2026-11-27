@@ -175,6 +175,27 @@ class PromQLRbacTest(testtools.TestCase):
                 (f"test_query{{project='some_id', "
                  f"project='{self.project_id}'}}"
                  )
+            ), (
+                'count by (__name__)({__name__=~"test_query|http_requests"})',
+
+                (f'count by (__name__)({{__name__=~'
+                 f'"test_query|http_requests", '
+                 f"project='{self.project_id}'}})")
+            ), (
+                'sum(rate({__name__=~"cpu_temp_celsius"}[5m]))',
+
+                (f'sum(rate({{__name__=~"cpu_temp_celsius", '
+                 f"project='{self.project_id}'}}[5m]))")
+            ), (
+                "http_requests{label='http_requests'}",
+
+                (f"http_requests{{label='http_requests', "
+                 f"project='{self.project_id}'}}")
+            ), (
+                "test_query # it's\n+ http_requests",
+
+                (f"test_query{{project='{self.project_id}'}} # it's\n"
+                 f"+ http_requests{{project='{self.project_id}'}}")
             )
         ]
 

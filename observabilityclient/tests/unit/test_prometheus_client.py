@@ -76,6 +76,14 @@ class PrometheusAPIClientTestBase(testtools.TestCase):
         def json(self):
             return {"status": "error", "error": "test_error"}
 
+    class WsmeErrorResponse:
+        def __init__(self):
+            self.status_code = 400
+
+        def json(self):
+            return {"error_message": {"faultcode": "Client",
+                    "faultstring": "[400] test fault"}}
+
     class NoContentResponse:
         def __init__(self):
             self.status_code = 204
@@ -188,6 +196,10 @@ class PrometheusAPIClientTest(PrometheusAPIClientTestBase):
                              params=expected_params,
                              headers={'Accept': 'application/json',
                                       'Accept-Encoding': 'identity'})
+
+    def test_wsme_error_message(self):
+        e = client.PrometheusAPIClientError(self.WsmeErrorResponse())
+        self.assertEqual("[400] test fault", str(e))
 
     def test_get_error(self):
         url = "test"

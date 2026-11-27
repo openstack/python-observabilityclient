@@ -16,6 +16,7 @@ import logging
 import ssl
 import urllib.parse
 
+import keystoneauth1.session
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.ssl_ import create_urllib3_context
@@ -69,6 +70,9 @@ class PrometheusAPIClientError(Exception):
                     decoded = self.resp.json()
                     if 'error' in decoded:
                         return f'[{self.resp.status_code}] {decoded["error"]}'
+                    if 'error_message' in decoded:
+                        # NOTE(dpawlik): wsme error body, e.g. from aetos
+                        return decoded['error_message']['faultstring']
                 except requests.JSONDecodeError:
                     # If an https endpoint is accessed as http,
                     # we get 400 status with plain text instead of
@@ -101,6 +105,16 @@ class PrometheusAPIClient:
             self._session.verify = False
         else:
             self._session = session
+        # NOTE(dpawlik): A keystoneauth session raises its own HttpError
+        # for error responses before _get/_post can raise
+        # PrometheusAPIClientError, and its message doesn't understand
+        # the error body of every service ("Unrecognized schema in
+        # response body"), hiding the service's own error message.
+        self._no_raise_exc = (
+            {'raise_exc': False}
+            if isinstance(self._session, keystoneauth1.session.Session)
+            else {}
+        )
         self._min_tls_version = None
         self._max_tls_version = None
 
@@ -154,7 +168,8 @@ class PrometheusAPIClient:
         url = self._get_url(endpoint)
         resp = self._session.get(url, params=params,
                                  headers={'Accept': 'application/json',
-                                          'Accept-Encoding': 'identity'})
+                                          'Accept-Encoding': 'identity'},
+                                 **self._no_raise_exc)
         if resp.status_code != requests.codes.ok:
             raise PrometheusAPIClientError(resp)
         decoded = resp.json()
@@ -166,7 +181,8 @@ class PrometheusAPIClient:
     def _post(self, endpoint, params=None):
         url = self._get_url(endpoint)
         resp = self._session.post(url, params=params,
-                                  headers={'Accept': 'application/json'})
+                                  headers={'Accept': 'application/json'},
+                                  **self._no_raise_exc)
         if resp.status_code != requests.codes.ok:
             raise PrometheusAPIClientError(resp)
         decoded = resp.json()

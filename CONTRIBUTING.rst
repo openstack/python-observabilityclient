@@ -14,4 +14,4 @@ Pull requests submitted through GitHub will be ignored.
 
 Bugs should be filed on Launchpad, not GitHub:
 
-   https://storyboard.openstack.org/#!/project/openstack/python-observabilityclient
+   https://bugs.launchpad.net/python-observabilityclient

@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fixed ``PromQLRbac.modify_query`` looping forever on queries with an
+    invalid label section, e.g. an unclosed ``{`` like ``sum({`` or a
+    section without a label matcher. Such queries are now passed on and
+    rejected by Prometheus.

@@ -47,6 +47,8 @@ class PromQLRbac:
         while (end == start or query[end - 1] == '\\'):
             # Looking for first unescaped quotes
             end = query.find(quote_char, end + 1)
+            if end == -1:
+                break
         # returns the quote position or -1
         return end
 

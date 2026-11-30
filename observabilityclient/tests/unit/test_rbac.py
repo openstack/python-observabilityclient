@@ -210,6 +210,12 @@ class PromQLRbacTest(testtools.TestCase):
             ret = self.rbac.modify_query(query)
             self.assertEqual(expected, ret)
 
+    def test_modify_query_invalid_label_section(self):
+        # NOTE(dpawlik): these used to loop forever
+        for query in ["sum({", "test_query{", "test_query{ by (job) }"]:
+            ret = self.rbac.modify_query(query)
+            self.assertIn(f"project='{self.project_id}'", ret)
+
     def test_append_rbac_labels(self):
         query = "test_query"
         expected = f"{query}{{project='{self.project_id}'}}"

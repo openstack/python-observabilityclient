@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    ``PrometheusAPIClient`` now reports the error message returned by the
+    service when a request fails. When used with a keystoneauth session,
+    keystoneauth raised its own exception first, replacing the message
+    with ``Unrecognized schema in response body`` and hiding e.g. the
+    PromQL parse error returned by Prometheus.
